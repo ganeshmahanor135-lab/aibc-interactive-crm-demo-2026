@@ -67,9 +67,10 @@
           <div>
             <p class="eyebrow">CRM data portability</p>
             <h3>Google Sheets</h3>
-            <p class="subtext">Download a real CSV file of the leads created in this session. Import it into Google Sheets with File → Import. This is an export, not automatic synchronization.</p>
+            <p class="subtext">Export sample CRM leads into Google Sheets (File → Import), or import the same CSV format back into this browser CRM (File → Download → CSV in Sheets). File transfer works without an API key; it is not automatic synchronization.</p>
             <div class="action-line">
               <button class="primary" type="button" id="export">Download CRM CSV</button>
+              <label class="file-upload" for="import-csv">Import CRM CSV<input id="import-csv" type="file" accept=".csv,text/csv"></label>
               <a href="https://sheets.google.com/" target="_blank" rel="noopener noreferrer" class="text-link">Open Google Sheets</a>
               <button id="sheets-connect" class="primary" type="button" hidden>Connect Google Sheets</button>
               <button id="sheets-sync" class="secondary" type="button" hidden disabled>Sync current leads</button>

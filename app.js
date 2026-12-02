@@ -145,6 +145,64 @@
     }
     updateMetrics();
   }
+  function parseCSV(source) {
+    const text = source.replace(/^\uFEFF/, "");
+    const result = [];
+    let current = "", row = [], quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { current += '"'; i++; }
+          else quoted = false;
+        } else current += ch;
+      } else if (ch === '"' && current === "") quoted = true;
+      else if (ch === ",") { row.push(current); current = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(current);
+        if (row.some(cell => cell !== "")) result.push(row);
+        row = []; current = "";
+      } else current += ch;
+    }
+    if (quoted) throw new Error("CSV has an unclosed quoted field.");
+    row.push(current);
+    if (row.some(cell => cell !== "")) result.push(row);
+    return result;
+  }
+  async function importCSV(file) {
+    if (!file) return;
+    if (file.size > 250000) return feedback("CSV is too large for this demo (250 KB maximum).");
+    try {
+      const parsed = parseCSV(await file.text());
+      if (!parsed.length || parsed[0].length !== HEADERS.length ||
+          !HEADERS.every((name, index) => parsed[0][index] === name)) {
+        throw new Error("CSV headings must match an AI Business Core demo export.");
+      }
+      if (parsed.length > 151) throw new Error("The demo accepts at most 150 sample leads.");
+      const imported = parsed.slice(1).map((row) => {
+        if (row.length !== HEADERS.length) throw new Error("Inconsistent CSV columns.");
+        const key = Object.keys(EXAMPLES).find(k => EXAMPLES[k].title === row[1]);
+        if (!key) throw new Error("Unsupported industry in imported CSV.");
+        if (!row[2].trim() || !row[3].trim()) throw new Error("Customer name and enquiry are required.");
+        return {
+          id: safeText(row[0]) || "DEMO-IMPORTED",
+          industry: key, name: safeText(row[2]).slice(0, 60),
+          request: safeText(row[3]).slice(0, 240),
+          source: safeText(row[4]).slice(0, 60),
+          stage: ["New", "Qualified", "Staff follow-up", "Closed"].includes(row[5]) ? row[5] : "New",
+          followup: row[6] === "Prepared for staff",
+          review: ["Awaiting review", "Owner approved (demo)", "Owner requested changes (demo)"].includes(row[7]) ? row[7] : "Awaiting review",
+          created: /^\d{4}-\d{2}-\d{2}$/.test(row[8]) ? row[8] : new Date().toISOString().slice(0, 10)
+        };
+      });
+      leads = imported;
+      drawLeads();
+      feedback("Imported " + imported.length + " sample leads into this browser CRM. No production data was changed.");
+    } catch (error) {
+      feedback("CSV import rejected: " + error.message);
+    } finally { $("import-csv").value = ""; }
+  }
   function downloadCSV() {
     if (!leads.length) return feedback("Create a sample lead first.");
     const csv = "\uFEFF" + fileRows().map(row => row.map(escapeCSV).join(",")).join("\r\n") + "\r\n";
@@ -247,6 +305,7 @@
     feedback("Browser-only demo session reset. Any Google Sheet already created is not deleted.");
   });
   $("export").addEventListener("click", downloadCSV);
+  $("import-csv").addEventListener("change", (event) => importCSV(event.target.files && event.target.files[0]));
   if (validClient) {
     $("sheets-connect").hidden = false;
     $("sheets-message").textContent = "To connect your own Google account, select Connect Google Sheets and approve Google access.";
